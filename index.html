@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Emitter follower simulator</title>
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1517);--ink:light-dark(#12191c,#e9f1f3);--soft:light-dark(#4b585d,#a9b9be);--blue:light-dark(#a9d9e4,#14444f);--pale:light-dark(#e6f4f7,#17262b);--line:light-dark(#b9c9ce,#36484e);--red:light-dark(#b8260f,#ff8f78);--field:light-dark(#fff,#0f1517)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(30px,4.5vw,64px) max(5vw,16px)}.in{max-width:1160px;margin:auto}
+h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}h1{font-size:clamp(36px,5.5vw,52px)}h2{font-size:clamp(27px,3.4vw,36px);margin-bottom:18px}h3{font-size:21px;margin:0 0 12px}
+p{margin:0 0 14px;max-width:68ch}a{color:inherit}.scroll{overflow-x:auto}math{font-size:1.08em}
+.pale{background:var(--pale);--figbg:var(--pale)}figure{margin:0}figure svg{display:block;width:100%;height:auto}figcaption{font-size:14.5px;color:var(--soft);margin-top:8px}
+.note{font-size:15px;border:1.5px solid var(--red);padding:9px 13px;border-radius:4px;max-width:72ch}.note b{color:var(--red)}
+input,textarea,button{font:inherit;color:inherit}input:not([type=checkbox]),textarea{width:100%;min-height:44px;padding:8px 10px;font-size:16px;background:var(--field);border:1.5px solid var(--line);border-radius:4px}
+::placeholder{color:var(--soft);opacity:.8}:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,44%),1fr));gap:18px;margin:0}dt{font-size:14.5px;color:var(--soft)}dd{margin:0;font-size:25px;font-weight:700;font-variant-numeric:tabular-nums}
+button{min-height:46px;padding:0 20px;border-radius:4px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}button.alt{background:none;color:var(--ink)}
+</style></head><body>
+<style>
+.sim{background:var(--blue)}.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}.tabs button,.pre button{background:none;color:var(--ink)}.tabs button[aria-selected=true],.pre button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bench{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.bench.b{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}#sch{display:grid;align-items:center}.panel{background:var(--bg);border-radius:6px;padding:16px;--figbg:var(--bg)}
+#sch svg{display:block;width:100%;height:auto;fill:none;stroke:currentColor;stroke-width:1.6}#sch text{fill:currentColor;stroke:none;font:15px Archivo,sans-serif}#sch .v{fill:var(--red);font-weight:700}#sch rect,#sch circle{fill:var(--figbg)}#sch .dot,#sch .ar{fill:currentColor;stroke:none}
+.scope{background:#10201f;color:#dfe9e8;border-radius:6px;padding:14px}.scope svg{display:block;width:100%}.chs{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:15px;font-weight:600;margin-top:10px}
+.scope button{margin-top:12px;background:none;color:#dfe9e8;border-color:#66827f}.scope button[aria-pressed=true]{background:#dfe9e8;color:#10201f}
+.pre{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.pre button{padding:0 14px}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:6px 28px}.ctl label{display:grid;grid-template-columns:minmax(0,1fr) 104px;align-items:center;gap:2px 10px;font-size:15px;font-weight:600}.ctl input[type=range]{grid-column:1/-1;min-height:32px;padding:0;border:0;background:none;accent-color:var(--red)}
+.sim .panel+.panel{margin-top:20px}.wide{margin-top:20px}#say{font-weight:600;margin:16px 0 0;min-height:1.6em}.sim dl{grid-template-columns:repeat(auto-fit,minmax(min(150px,44%),1fr))}.sim dd small{display:block;font-size:14px;font-weight:500;color:var(--soft)}
+@media(max-width:860px){.bench,.bench.b{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){#sch svg{min-width:500px}#sch svg.big{min-width:680px}}
+</style>
+<section class="band sim" id="simulator"><div class="in"><h2>Circuit simulator</h2>
+<p>Pick a circuit, change a part and watch the oscilloscope. Red numbers on the schematic are DC voltages, or AC currents in Figure 2. These are simulated values.</p>
+<div class="tabs" role="tablist" id="tabs"></div>
+<div class="bench"><div class="panel scroll" id="sch"></div><div class="scope"><svg id="scr" role="img" aria-label="Oscilloscope traces of the input and output voltage"></svg><div class="chs" id="chs"></div><button id="sep" aria-pressed="false">Separate traces</button></div></div>
+<div class="panel wide"><div class="pre" id="pre"></div><div class="ctl" id="ctl"></div></div>
+<div class="panel wide"><dl id="out"></dl><p id="say" role="status"></p></div>
+<p style="margin:18px 0 0;font-size:15px">Transistor model: Ebers–Moll with the β you set, 26 mV thermal voltage and about 0.7 V V<sub>BE</sub> at 3.4 mA. It leaves out the Early effect, junction capacitance and heating. The sheet gives no signal frequency, so 1 kHz is an assumed starting value.</p>
+</div></section>
+<script>{
+/* ---------- circuit engine: nodal analysis, Ebers-Moll, periodic steady state by shooting ---------- */
+const VT=.026,IS=3.4e-3*Math.exp(-.7/VT),VM=.85;
+const ex=v=>v>VM?[Math.exp(VM/VT)*(1+(v-VM)/VT),Math.exp(VM/VT)/VT]:[Math.exp(v/VT),Math.exp(v/VT)/VT];
+function solve(A,b){const n=b.length;for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;[A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];for(let r=i+1;r<n;r++){const m=A[r][i]/A[i][i];if(m){for(let c=i;c<n;c++)A[r][c]-=m*A[i][c];b[r]-=m*b[i]}}}
+  for(let i=n-1;i>=0;i--){for(let c=i+1;c<n;c++)b[i]-=A[i][c]*b[c];b[i]/=A[i][i]}return b}
+// nodes 0 ground, 1 supply, 2 signal source; the rest are unknown
+function newton(N,v,old,h){const n=N.n-3;
+  for(let k=0;k<150;k++){const J=Array.from({length:n},()=>new Float64Array(n)),F=new Array(n).fill(0);
+    const I=(a,i)=>{if(a>2)F[a-3]-=i},G=(a,b,g)=>{if(a>2&&b>2)J[a-3][b-3]+=g};
+    for(let a=3;a<N.n;a++){I(a,v[a]*1e-12);G(a,a,1e-12)}
+    const two=(a,b,g,i)=>{I(a,i);I(b,-i);G(a,a,g);G(b,b,g);G(a,b,-g);G(b,a,-g)};
+    for(const [a,b,r] of N.R)two(a,b,1/r,(v[a]-v[b])/r);
+    if(h)N.C.forEach(([a,b,c],j)=>two(a,b,c/h,c/h*(v[a]-v[b]-old[j])));
+    for(const [c,b,e] of N.Q){const [f,fg]=ex(v[b]-v[e]),[r,rg]=ex(v[b]-v[c]),af=1/N.b;
+      const ic=IS*(f-r)-IS*(r-1),ib=IS*(f-1)*af+IS*(r-1),gf=IS*fg,gr=IS*rg;
+      I(c,ic);I(b,ib);I(e,-ic-ib);
+      G(c,b,gf-2*gr);G(c,e,-gf);G(c,c,2*gr);G(b,b,gf*af+gr);G(b,e,-gf*af);G(b,c,-gr);
+      G(e,b,-gf+gr-gf*af);G(e,e,gf+gf*af);G(e,c,-gr)}
+    const d=solve(J,F);let m=0;for(const x of d)m=Math.max(m,Math.abs(x));const s=m>1?1/m:1;for(let i=0;i<n;i++)v[i+3]+=s*d[i];if(m<1e-11)break}
+  return v}
+const M=240;
+function run(N,amp,f){
+  const v0=new Array(N.n).fill(0);v0[1]=N.vcc;for(let i=3;i<N.n;i++)v0[i]=1;newton(N,v0);
+  const h=1/f/M,cv=v=>N.C.map(([a,b])=>v[a]-v[b]);
+  const per=(x,keep)=>{let v=[...v0],o=[...x];const w=[];for(let i=1;i<=M;i++){v[2]=amp*Math.sin(2*Math.PI*i/M);newton(N,v,o,h);o=cv(v);if(keep)w.push([...v])}return keep?w:o};
+  let x=cv(v0);const k=x.length;
+  for(let it=0;it<9&&k;it++){const p=per(x),r=p.map((a,i)=>a-x[i]);if(Math.max(...r.map(Math.abs))<1e-9)break;
+    const J=x.map((_,i)=>x.map((_,j)=>i===j?1:0));for(let j=0;j<k;j++){const y=[...x];y[j]+=1e-2;const q=per(y);for(let i=0;i<k;i++)J[i][j]-=(q[i]-p[i])/1e-2}
+    const d=solve(J,r);x=x.map((a,i)=>a+Math.max(-1,Math.min(1,d[i])))}
+  return{dc:v0,w:per(x,true)}}
+const pp=a=>Math.max(...a)-Math.min(...a),ac=a=>{const m=a.reduce((x,y)=>x+y)/a.length;return a.map(x=>x-m)};
+const thd=a=>{const H=k=>{let s=0,c=0;a.forEach((x,i)=>{const t=2*Math.PI*k*i/a.length;s+=x*Math.sin(t);c+=x*Math.cos(t)});return Math.hypot(s,c)};let q=0;for(let k=2;k<12;k++)q+=H(k)**2;return Math.sqrt(q)/H(1)};
+const par=(...r)=>1/r.reduce((a,x)=>a+1/x,0),E=(N,w,e,q)=>w.map(v=>{const[c,b,ee]=N.Q[q];const f=IS*(ex(v[b]-v[ee])[0]-1),r=IS*(ex(v[b]-v[c])[0]-1);return f*(1+1/N.b)-r});
+function follower(p){const open=p.RL===Infinity,N={n:open?6:7,vcc:p.VCC,b:p.b,R:[[2,3,Math.max(p.RG,.01)],[1,4,p.R1],[4,0,p.R2],[5,0,p.RE]],C:[[3,4,10e-6]],Q:[[1,4,5]]};
+  if(!open){N.R.push([6,0,p.RL]);N.C.push([5,6,470e-6])}const r=run(N,p.vs/2,p.f);
+  return{...r,N,vin:r.w.map(v=>v[3]),vout:open?ac(r.w.map(v=>v[5])):r.w.map(v=>v[6]),src:r.w.map(v=>v[2]),ie:E(N,r.w,5,0),ie0:r.dc[5]/p.RE,sat:Math.min(...r.w.map(v=>v[1]-v[5]))}}
+function cascade(p){const F=p.ef,N={n:F?10:9,vcc:6,b:p.b,R:[[2,3,22e3],[3,0,100],[1,4,47e3],[4,0,22e3],[1,5,2200],[6,0,1e3],[7,0,p.RL]],C:[[3,4,10e-6],[6,0,470e-6],[F?8:5,7,470e-6]],Q:[[5,4,6]]};
+  if(F){N.Q.push([1,5,8]);N.R.push([8,0,1e3])}N.n=F?9:8;const r=run(N,p.vs/2,p.f),e=F?8:6;
+  return{...r,N,vin:r.w.map(v=>v[3]),vout:r.w.map(v=>v[7]),ie:E(N,r.w,e,F?1:0),ie0:r.dc[e]/1e3,sat:Math.min(...r.w.map(v=>v[5]-v[6]))}}
+
+/* ---------- formatting ---------- */
+const g3=x=>{const a=Math.abs(x);return a===0?'0':a<.001?x.toExponential(1):Number(x.toPrecision(3)).toString()};
+const si=(x,u)=>{if(x===Infinity)return'∞ (open)';if(x===0)return'0 '+u;const a=Math.abs(x);return a>=1e6?g3(x/1e6)+' M'+u:a>=1e3?g3(x/1e3)+' k'+u:a>=.9995?g3(x)+' '+u:a>=.9995e-3?g3(x*1e3)+' m'+u:g3(x*1e6)+' μ'+u};
+const parse=s=>{s=s.trim();if(/^(∞|inf|open)/i.test(s))return Infinity;const m=s.match(/^([\d.]+)\s*([kKmMμu]?)/);return m?m[1]*({k:1e3,K:1e3,M:1e6,m:1e-3,'μ':1e-6,u:1e-6}[m[2]]||1):NaN};
+const nm=s=>`<tspan font-style="italic">${s[0]}</tspan>`+(s.length>1?`<tspan dy="4" font-size="11">${s.slice(1)}</tspan><tspan dy="-4"> </tspan>`:'');
+
+/* ---------- schematic parts ---------- */
+const W=d=>`<path d="${d}"/>`,T=(x,y,s,a='start',c='')=>`<text x="${x}" y="${y}" text-anchor="${a}" class="${c}">${s}</text>`;
+const L=(x,y,n,v,a='start')=>T(x,y,nm(n),a)+T(x,y+18,v,a),dot=(x,y)=>`<circle class="dot" cx="${x}" cy="${y}" r="3.6"/>`,O=(x,y)=>`<circle cx="${x}" cy="${y}" r="4"/>`;
+const RV=(x,a,b)=>{const m=(a+b)/2,k=Math.min(21,(b-a)/2-6);return W(`M${x} ${a}V${b}`)+`<rect x="${x-7}" y="${m-k}" width="14" height="${2*k}"/>`},RH=(x,y)=>`<rect x="${x-20}" y="${y-7}" width="40" height="14"/>`;
+const GN=(x,y)=>W(`M${x-13} ${y}h26M${x-8} ${y+5}h16M${x-4} ${y+10}h8`);
+const CH=(x,y)=>`<path d="M${x-4} ${y}h8" style="stroke:var(--figbg);stroke-width:4"/><path stroke-width="3" d="M${x-4} ${y-13}v26M${x+4} ${y-13}v26"/>`,CV=(x,y)=>`<path d="M${x} ${y-4}v8" style="stroke:var(--figbg);stroke-width:4"/><path stroke-width="3" d="M${x-13} ${y-4}h26M${x-13} ${y+4}h26"/>`;
+const SR=(x,y)=>`<circle cx="${x}" cy="${y}" r="19"/>`+W(`M${x-10} ${y}q5 -15 10 0t10 0`),QN=(x,y)=>`<path stroke-width="4" d="M${x} ${y-20}v40"/>`+W(`M${x} ${y-8}L${x+28} ${y-30}M${x} ${y+8}L${x+28} ${y+30}`)+`<path class="ar" d="M${x+28} ${y+30}l-12 -3 6 -8z"/>`;
+const AR=(x,y,r)=>`<path class="ar" transform="translate(${x} ${y}) rotate(${r})" d="M0 0l-9 -4v8z"/>`;
+const wrap=(w,h,s,c='')=>`<svg viewBox="0 0 ${w} ${h}" class="${c}" role="img" aria-label="Schematic with present values">${s}</svg>`,V=x=>x.toFixed(2)+' V';
+const drawF=(p,r)=>wrap(530,320,W('M50 290V150H302M230 150V30H430M330 120V30M330 180V195H460')+RV(230,30,150)+RV(230,150,290)+RV(330,195,290)+(p.RL===Infinity?O(460,195):RV(460,195,290)+GN(460,290))+SR(50,220)+(p.RG?RH(108,150):'')+CH(172,150)+CH(395,195)+QN(302,150)+GN(50,290)+GN(230,290)+GN(330,290)+dot(230,150)+dot(330,195)+dot(330,30)+O(430,30)
+  +T(440,35,'+'+nm('VCC')+' '+g3(p.VCC)+' V')+L(217,84,'R1',si(p.R1,'Ω'),'end')+L(217,216,'R2',si(p.R2,'Ω'),'end')+L(317,238,'RE',si(p.RE,'Ω'),'end')+(p.RL===Infinity?T(460,222,nm('RL')+' open','middle'):L(447,238,'RL',si(p.RL,'Ω'),'end'))+(p.RG?L(108,116,p.tag||'RG',si(p.RG,'Ω'),'middle'):'')+L(172,114,'C1','10 μF','middle')+L(395,160,'Co','470 μF','middle')+T(345,142,'2SC1815')+L(76,216,p.src||'vs',si(p.vs,'Vpp'))+T(474,200,nm('vout'))+T(238,143,V(r.dc[4]),'start','v')+T(338,214,V(r.dc[5]),'start','v'));
+const drawA=(p,r)=>wrap(540,330,W('M45 300V140H350M350 40V300M350 40H430V56M350 215H445')+SR(45,225)+RH(100,140)+RV(205,140,300)+RV(265,140,300)+RV(350,140,215)+RV(350,215,300)+RV(445,215,300)+`<circle cx="350" cy="90" r="17"/>`+W('M350 80v14')+AR(350,101,90)+GN(430,56)+[45,205,265,350,445].map(x=>GN(x,300)).join('')+O(150,140)+dot(205,140)+dot(265,140)+dot(350,140)+dot(350,215)
+  +L(100,106,'RG',si(p.RG,'Ω'),'middle')+L(193,216,'R1',si(p.R1,'Ω'),'end')+L(278,216,'R2',si(p.R2,'Ω'))+L(364,173,'re′',si(r.rp,'Ω'))+L(364,254,'RE',si(p.RE,'Ω'))+L(459,254,'RL',si(p.RL,'Ω'))+L(71,221,'vg',si(p.vs,'Vpp'))+T(150,164,nm('vin'),'middle')+T(459,212,nm('vout'))
+  +T(178,100,nm('iin'),'middle')+T(178,118,si(r.iin,'A'),'middle','v')+W('M160 128h30')+AR(196,128,0)+T(290,100,nm('ib'),'middle')+T(290,118,si(r.ib,'A'),'middle','v')+W('M274 128h26')+AR(306,128,0)+T(376,86,nm('ic'))+T(376,104,si(r.ic,'A'),'start','v')+T(434,173,nm('ie'))+T(434,191,si(r.ie,'A'),'start','v'));
+const drawC=(p,r)=>{const F=p.ef,y=F?185:130;return wrap(780,335,W('M45 300V190H335M275 190V40H610'+'M363 40V160M363 220V230H430'+(F?'M363 130H535M563 100V40M563 160V185H695':'M363 130H695'))+RV(165,190,300)+RV(275,40,190)+RV(275,190,300)+RV(363,40,130)+RV(363,230,300)+W('M430 230V300')+CV(430,265)+(F?RV(563,185,300)+QN(535,130)+GN(563,300)+dot(563,185)+dot(563,40):'')+RV(695,y,300)+CH(630,y)+QN(335,190)+SR(45,248)+RH(105,190)+CH(220,190)+[45,165,275,363,430,695].map(x=>GN(x,300)).join('')+dot(165,190)+dot(275,190)+dot(363,130)+dot(363,230)+dot(363,40)+O(610,40)
+  +T(620,45,'+'+nm('VCC')+' 6 V')+T(105,174,'22 kΩ','middle')+T(178,250,'100 Ω')+T(165,180,nm('vin'),'middle')+L(262,108,'R1','47 kΩ','end')+T(288,238,nm('R2'))+T(288,256,'22 kΩ')+L(376,78,'RC','2.2 kΩ')+T(376,262,nm('RE'))+T(376,280,'1 kΩ')+L(450,262,'CE','470 μF')+L(220,154,'C1','10 μF','middle')+L(630,y-36,'Co','470 μF','middle')+L(682,250,'RL',si(p.RL,'Ω'),'end')+T(709,y+5,nm('vout'))+(F?L(550,240,'RE2','1 kΩ','end')+T(578,135,'2SC1815'):'')+L(71,244,'vs',si(p.vs,'Vpp'))
+  +T(282,183,V(r.dc[4]),'start','v')+T(372,122,V(r.dc[5]),'start','v')+T(372,222,V(r.dc[6]),'start','v')+(F?T(572,205,V(r.dc[8]),'start','v'):''),'big')};
+
+/* ---------- controls ---------- */
+const P={vs:['Signal','Vpp',.05,6],f:['Frequency','Hz',10,2e4],RG:['R_G','Ω',1,1e5],RS:['R between v_s and C₁','Ω',1,1e5,'zero'],R1:['R₁','Ω',1e3,1e6],R2:['R₂','Ω',1e3,1e6],RE:['R_E','Ω',100,1e5],RL:['R_L','Ω',10,1e5,'inf'],b:['β','',20,700],VCC:['V_CC','V',3,15],IE:['DC current I_E','A',1e-4,.02]};
+const base={vs:1,f:1e3,RG:50,R1:1e4,R2:22e3,RE:1e3,RL:1e3,b:150,VCC:6},wo=(p,o)=>({...p,...o});
+const fo=p=>{const re=par(p.RE,p.RL),rp=p.rp;return{av:re/(rp+re),zin:par(p.R1,p.R2,p.b*(rp+re)),zo:par(p.RE,rp+par(p.RG||.01,p.R1,p.R2)/p.b)}};
+const why=(r,p)=>{const d=thd(r.vout),m=Math.min(...r.ie);return m<r.ie0*.03?`The ${p.ef===false?'':'emitter-follower '}transistor cuts off for part of each cycle, so v_out is clipped (distortion ${g3(d*100)}%). ${p.RL<500?'The heavy load needs more current than the bias current I_E = '+si(r.ie0,'A')+' can give.':'Lower the signal or change the bias.'}${r.sat<.25?' It also saturates at the positive peaks.':''}`:r.sat<.25?`The transistor saturates, so the peaks are clipped (distortion ${g3(d*100)}%).`:d>.05?`v_out is distorted by ${g3(d*100)}%.`:null};
+const C=[
+ {n:'Figure 1',t:'Emitter follower',k:['vs','f','RG','R1','R2','RE','RL','b','VCC'],d:{...base},pre:[['Figure 3 values',{RG:50,R1:1e4,R2:22e3,RE:1e3,RL:1e3,VCC:6,vs:1}],['High source resistance',{RG:1e4,R1:1e4,R2:22e3,RE:1e3,RL:1e3,VCC:6,vs:1}],['Heavy load',{RG:50,R1:1e4,R2:22e3,RE:1e3,RL:47,VCC:6,vs:1}],['Too much signal',{RG:50,R1:1e4,R2:22e3,RE:1e3,RL:1e3,VCC:6,vs:6}]],
+  go(p){const r=follower(p),o=follower(wo(p,{RL:Infinity})),i=pp(r.src.map((x,k)=>(x-r.vin[k])/p.RG)),q=fo({...p,rp:VT/r.ie0,RL:p.RL===Infinity?1e12:p.RL});r.svg=drawF({...p,src:'vg'},r);
+   r.o=[['v_in',si(pp(r.vin),'Vpp')],['v_out',si(pp(r.vout),'Vpp')],['A_V',g3(pp(r.vout)/pp(r.vin)),'formula (2): '+g3(q.av)],['z_in',si(pp(r.vin)/i,'Ω'),'formula (3): '+si(q.zin,'Ω')],['z_out',p.RL===Infinity?'needs R_L':si((pp(o.vout)/pp(r.vout)-1)*p.RL,'Ω'),'formula (4): '+si(q.zo,'Ω')],['I_E (DC)',si(r.ie0,'A')]];r.say=why(r,p)||'v_out follows v_in with almost no loss, and in phase.';return r}},
+ {n:'Figure 2',t:'AC equivalent',k:['vs','RG','R1','R2','RE','RL','b','IE'],d:{...base,IE:3.4e-3},pre:[['Figure 3 values',{RG:50,R1:1e4,R2:22e3,RE:1e3,RL:1e3,IE:3.4e-3}],['Source of 2.25 kΩ',{RG:2250,RL:1e3}],['Heavy load',{RG:50,RL:100}]],
+  go(p){const RL=p.RL===Infinity?1e12:p.RL,rp=VT/p.IE,q=fo({...p,RL,rp}),vi=p.vs*q.zin/(p.RG+q.zin),vo=vi*q.av,ie=vo/par(p.RE,RL),r={rp,iin:vi/q.zin,ie,ib:ie/p.b,ic:ie-ie/p.b},s=a=>Array.from({length:M},(_,i)=>a/2*Math.sin(2*Math.PI*(i+1)/M));
+   r.vin=s(vi);r.vout=s(vo);r.svg=drawA(p,r);r.o=[['v_in',si(vi,'Vpp')],['v_out',si(vo,'Vpp')],['A_V',g3(q.av),'formula (2)'],['z_in',si(q.zin,'Ω'),'formula (3)'],['z_out',si(q.zo,'Ω'),'formula (4)'],['R_G / β',si(p.RG/p.b,'Ω'),'approximation (5)']];r.say='Linear small-signal model: it never clips, whatever the signal size. Currents are peak to peak.';return r}},
+ {n:'Figure 3',t:'Lab circuit, 4.1 to 4.3',k:['vs','f','RS','RL','b'],d:{...base,RS:0},pre:[['4.1 Voltage gain',{RS:0,RL:1e3}],['4.2 Input impedance',{RS:3e3,RL:1e3}],['4.3 Output impedance, 50 Ω',{RS:50,RL:1e3}],['4.3 Output impedance, 2.25 kΩ',{RS:2250,RL:1e3}],['Open R_L',{RL:Infinity}]],
+  go(p){const a={...p,RG:p.RS,tag:'R'},r=follower(a),i0=pp(follower(wo(a,{RG:0})).vin),o0=pp(follower(wo(a,{RL:Infinity})).vout),x=pp(r.vin)/i0,y=pp(r.vout)/o0;r.svg=drawF(a,r);
+   r.o=[['v_in',si(pp(r.vin),'Vpp')],['v_out',si(pp(r.vout),'Vpp')],['A_V',g3(pp(r.vout)/pp(r.vin))],['v_in / v_in0',(x*100).toFixed(1)+'%','4.2 target: 50%'],['v_out / v_out0',(y*100).toFixed(1)+'%','4.3 target: 95%'],['I_E (DC)',si(r.ie0,'A')]];
+   r.say=why(r,p)||(p.RS>500&&Math.abs(x-.5)<.01?`v_in is half of v_in0, so z_in = R = ${si(p.RS,'Ω')}.`:Math.abs(y-.95)<.003?`v_out is 95% of v_out0, so z_out = R/19 = ${si(p.RL/19,'Ω')}.`+(Math.min(...r.ie)<r.ie0*.35?' At this signal size the transistor comes close to cut-off, so the result is higher than formula (4). Try v_s = 0.1 Vpp to compare.':''):p.RS>2500?'For 4.2, move R until v_in / v_in0 reads 50%.':p.RS>0?'For 4.3, move R_L until v_out / v_out0 reads 95%.':'v_out is almost equal to v_in: the gain is just under 1.');return r}},
+ {n:'Figure 4',t:'CE amplifier + follower',k:['vs','f','RL','b'],d:{...base,ef:true},pre:[['With emitter follower',{ef:true}],['Without emitter follower',{ef:false}],['R_L 10 Ω',{RL:10}],['R_L 100 Ω',{RL:100}],['R_L 1 kΩ',{RL:1e3}],['R_L 10 kΩ',{RL:1e4}]],
+  go(p){if(p.RL===Infinity)p={...p,RL:1e5};const r=cascade(p),vi=pp(r.vin),vo=pp(r.vout),z=cascade({...p,ef:!p.ef});r.svg=drawC(p,r);const w=thd(r.vout)>.05?null:0;
+   r.o=[['v_in',si(vi,'Vpp'),'v_s/221 = '+si(p.vs/221,'Vpp')],['v_out',si(vo,'Vpp')],['A_V',g3(vo/vi),`${p.ef?'without':'with'} follower: ${g3(pp(z.vout)/pp(z.vin))}`],['P in R_L',si(vo*vo/8/p.RL,'W'),w===null?'v_out is not a sine, so approximate':''],['I_E of last stage',si(r.ie0,'A')]];
+   r.say=why(r,p)||(p.ef?'v_out is inverted by the CE stage. The follower keeps the gain up when R_L gets smaller.':'R_L loads the collector directly, so the gain falls as R_L gets smaller.');return r}}];
+
+/* ---------- page ---------- */
+const $=i=>document.getElementById(i),S={tab:2,p:C.map(c=>({...c.d}))};
+const U=s=>s.replace(/([A-Za-z])_([A-Za-z0-9]+)/g,'<i>$1</i><sub>$2</sub>'),J=(x,k)=>x===Infinity?'inf':x;
+const toPos=(k,x)=>{const[,,a,b,z]=P[k];return z==='inf'&&x===Infinity?1000:z==='zero'&&!x?0:Math.round((z==='zero'?10:0)+(z?990:1000)*Math.log(x/a)/Math.log(b/a))};
+const toVal=(k,q)=>{const[,,a,b,z]=P[k];if(z==='inf'&&q>=1000)return Infinity;if(z==='zero'&&q<=0)return 0;const t=Math.max(0,(q-(z==='zero'?10:0)))/(z?990:1000);return Number((a*(b/a)**t).toPrecision(3))};
+const nice=x=>{const e=10**Math.floor(Math.log10(x));return[1,2,5,10].find(m=>m*e>=x*.999)*e};
+let R=null;
+function scope(){if(!R)return;const s=$('scr'),w=s.clientWidth||500,h=Math.max(230,Math.min(340,w*.62)),X=i=>i/(2*M)*w;s.setAttribute('viewBox',`0 0 ${w} ${h}`);s.style.height=h+'px';
+  const mx=a=>nice(Math.max(Math.max(...a.map(Math.abs)),1e-6)/(S.sep?1.9:3.6)),one=S.tab<3,a=one?Math.max(mx(R.vin),mx(R.vout)):mx(R.vin),b=one?a:mx(R.vout);
+  let g='';for(let i=1;i<10;i++)g+=`M${w*i/10} 0V${h}`;for(let i=1;i<8;i++)g+=`M0 ${h*i/8}H${w}`;
+  const tr=(y,d,c,k,o)=>`<path fill="none" stroke="${c}" stroke-width="${k}" d="M${Array.from({length:2*M+1},(_,i)=>X(i).toFixed(1)+' '+(h/2-(o+y[(i+M-1)%M]/d)*h/8).toFixed(1)).join('L')}"/>`;
+  s.innerHTML=`<path d="${g}" stroke="#35504e"/><path d="M0 ${h/2}H${w}M${w/2} 0V${h}" stroke="#66827f"/>`+tr(R.vin,a,'#f2d24b',S.sep?2.6:6.5,S.sep?2:0)+tr(R.vout,b,'#6fd0ea',S.sep?2.6:2.2,S.sep?-2:0);
+  const f=S.p[S.tab].f;$('chs').innerHTML=`<span style="color:#f2d24b">CH1 ${U('v_in')} ${si(a,'V')}/div</span><span style="color:#6fd0ea">CH2 ${U('v_out')} ${si(b,'V')}/div</span>`+(S.tab===1?'':`<span>${si(1/f/5,'s')}/div</span>`)}
+function show(){const c=C[S.tab],p=S.p[S.tab];R=c.go(p);$('sch').innerHTML=R.svg;scope();
+  $('out').innerHTML=R.o.map(([a,b,d])=>`<div><dt>${U(a)}</dt><dd>${U(b)}${d?`<small>${U(d)}</small>`:''}</dd></div>`).join('');$('say').innerHTML=U(R.say);
+  [...$('pre').children].forEach((b,i)=>b.setAttribute('aria-pressed',Object.entries(c.pre[i][1]).every(([k,v])=>p[k]===v)));
+  for(const k of c.k){const r=$('s_'+k),n=$('n_'+k);if(document.activeElement!==r)r.value=toPos(k,p[k]);if(document.activeElement!==n)n.value=k==='b'?g3(p[k]):si(p[k],P[k][1])}}
+let q=0;const later=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;show()})};
+function build(){const c=C[S.tab];document.querySelector('.bench').className='bench'+(S.tab===3?' b':'');$('tabs').innerHTML=C.map((x,i)=>`<button role="tab" id="tab${i}" aria-selected="${i===S.tab}">${x.n}: ${x.t}</button>`).join('');
+  $('pre').innerHTML=c.pre.map((x,i)=>`<button id="pre${i}">${U(x[0])}</button>`).join('');
+  $('ctl').innerHTML=c.k.map(k=>`<label for="n_${k}"><span>${U(k==='vs'?(S.tab<2?'v_g':'v_s'):P[k][0])}</span><input id="n_${k}" autocomplete="off"><input type="range" id="s_${k}" min="0" max="1000" aria-label="${P[k][0]} slider"></label>`).join('');show()}
+const changed=()=>dispatchEvent(new Event('simchange'));
+const sepBtn=()=>{$('sep').setAttribute('aria-pressed',!!S.sep);scope()};$('sep').onclick=()=>{S.sep=!S.sep;sepBtn();changed()};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){S.tab=+b.id.slice(3);build();$('tab'+S.tab).focus({preventScroll:true});changed()}};
+$('pre').onclick=e=>{const b=e.target.closest('button');if(b){Object.assign(S.p[S.tab],C[S.tab].pre[+b.id.slice(3)][1]);later();changed()}};
+$('ctl').addEventListener('input',e=>{const k=e.target.id.slice(2);if(e.target.type==='range'){S.p[S.tab][k]=toVal(k,+e.target.value);later()}});
+$('ctl').addEventListener('change',e=>{const k=e.target.id.slice(2);if(e.target.type==='range')return;let x=parse(e.target.value);const[,,a,b,z]=P[k];if(!Number.isNaN(x))S.p[S.tab][k]=x===0&&z==='zero'?0:x===Infinity&&z==='inf'?x:Math.min(b,Math.max(a,x));e.target.blur();later();changed()});
+document.addEventListener('click',e=>{const a=e.target.closest('[data-sim]');if(a){S.tab=+a.dataset.sim;build();changed()}});
+const roS=new ResizeObserver(scope);roS.observe($('scr'));
+window.labSim={get:()=>({tab:S.tab,sep:!!S.sep,p:S.p.map(p=>Object.fromEntries(Object.entries(p).map(([k,v])=>[k,J(v)])))}),
+ set(d){if(!d?.p)return;S.tab=C[d.tab]?d.tab:2;d.p.forEach((p,i)=>{if(C[i])for(const k in S.p[i])if(k in p)S.p[i][k]=p[k]==='inf'?Infinity:p[k]});S.sep=!!d.sep;build();sepBtn()},
+ link(b,vs){S.p.forEach((p,i)=>{if(b>=20&&b<=700)p.b=b;if(vs&&i>1)p.vs=vs});later()}};
+build();
+}</script>
+</body></html>
